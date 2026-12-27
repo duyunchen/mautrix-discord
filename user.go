@@ -807,6 +807,12 @@ func (user *User) readyHandler(r *discordgo.Ready) {
 	for _, guild := range r.Guilds {
 		user.handleGuild(guild, updateTS, portalsInSpace[guild.ID])
 	}
+	if !user.Connected() {
+		// Logout clears DiscordID too, so continuing would use the wrong DM portal
+		// keys, report a connected state and panic in subscribeGuilds.
+		user.log.Debug().Msg("Session was closed while handling ready event, not continuing")
+		return
+	}
 	// The private channel list doesn't seem to be sorted by default, so sort it by message IDs (highest=newest first)
 	sort.Sort(ChannelSlice(r.PrivateChannels))
 	for i, ch := range r.PrivateChannels {
@@ -1029,6 +1035,9 @@ func (user *User) handleGuildRoles(guildID string, newRoles []*discordgo.Role) {
 }
 
 func (user *User) handleGuild(meta *discordgo.Guild, timestamp time.Time, isInSpace bool) {
+	if meta == nil {
+		return
+	}
 	guild := user.bridge.GetGuildByID(meta.ID, true)
 	guild.UpdateInfo(user, meta)
 	if len(meta.Channels) > 0 {

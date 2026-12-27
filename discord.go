@@ -7,6 +7,9 @@ import (
 )
 
 func (user *User) channelIsBridgeable(channel *discordgo.Channel) bool {
+	if user == nil || channel == nil {
+		return false
+	}
 	switch channel.Type {
 	case discordgo.ChannelTypeGuildText, discordgo.ChannelTypeGuildNews:
 		// allowed
@@ -18,16 +21,23 @@ func (user *User) channelIsBridgeable(channel *discordgo.Channel) bool {
 		return false
 	}
 
+	// Logout and Disconnect can set user.Session to nil while event handlers are
+	// still running, so only read the field once and use the snapshot below.
+	session := user.Session
+	if session == nil || session.State == nil {
+		return false
+	}
+
 	log := user.log.With().Str("guild_id", channel.GuildID).Str("channel_id", channel.ID).Logger()
 
-	member, err := user.Session.State.Member(channel.GuildID, user.DiscordID)
+	member, err := session.State.Member(channel.GuildID, user.DiscordID)
 	if errors.Is(err, discordgo.ErrStateNotFound) {
 		log.Debug().Msg("Fetching own membership in guild to check roles")
-		member, err = user.Session.GuildMember(channel.GuildID, user.DiscordID)
+		member, err = session.GuildMember(channel.GuildID, user.DiscordID)
 		if err != nil {
 			log.Warn().Err(err).Msg("Failed to get own membership in guild from server")
 		} else {
-			err = user.Session.State.MemberAdd(member)
+			err = session.State.MemberAdd(member)
 			if err != nil {
 				log.Warn().Err(err).Msg("Failed to add own membership in guild to cache")
 			}
@@ -35,11 +45,11 @@ func (user *User) channelIsBridgeable(channel *discordgo.Channel) bool {
 	} else if err != nil {
 		log.Warn().Err(err).Msg("Failed to get own membership in guild from cache")
 	}
-	err = user.Session.State.ChannelAdd(channel)
+	err = session.State.ChannelAdd(channel)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to add channel to cache")
 	}
-	perms, err := user.Session.State.UserChannelPermissions(user.DiscordID, channel.ID)
+	perms, err := session.State.UserChannelPermissions(user.DiscordID, channel.ID)
 	if err != nil {
 		log.Warn().Err(err).Msg("Failed to get permissions in channel to determine if it's bridgeable")
 		return true
