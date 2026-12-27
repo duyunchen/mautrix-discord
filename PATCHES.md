@@ -3,6 +3,16 @@
 This fork tracks upstream [mautrix/discord](https://github.com/mautrix/discord) at tag **v0.7.8**
 (`c27e0d3`). Patches carried on top of it are documented here.
 
+## Status
+
+Deployed. The patched build (dendrite's local image `mautrix-discord:v0.7.8-dendrite.1`,
+built from the commit below) has run in production since 2026-12-26. The login that
+panicked on upstream v0.7.8 succeeded on the patched build the same day, with zero
+panics: 45 DM rooms arrived joined, no server rooms, and double puppeting was observed
+live (a reply sent from Element attributed to the account's real Matrix user). A
+submission-ready upstream report is kept in the dendrite repo at
+`docs/upstream-mautrix-discord-nil-session-issue.md`; it has not been filed.
+
 ## Don't panic when the session is closed while handling READY
 
 Branch: `fix-nil-session-channel-bridgeable`
